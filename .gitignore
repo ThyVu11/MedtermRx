@@ -28,3 +28,4 @@ backend/.mesh-cache/
 mobile/dist/_expo/
 mobile/dist/assets/
 
+node_modules

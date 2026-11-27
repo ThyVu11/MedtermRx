@@ -130,6 +130,32 @@ def enableMinifyInReleaseBuilds = (findProperty('android.enableMinifyInReleaseBu
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+// Local upload-key credentials are deliberately excluded from version control.
+def uploadKeyProperties = new Properties()
+def uploadKeyPropertiesFile = rootProject.file('keystore.properties')
+if (uploadKeyPropertiesFile.exists()) {
+    uploadKeyPropertiesFile.withInputStream { uploadKeyProperties.load(it) }
+}
+def uploadKeyFields = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword']
+def validateUploadKey = tasks.register('validateUploadKey') {
+    doLast {
+        if (uploadKeyFields.any { !uploadKeyProperties.getProperty(it)?.trim() }) {
+            throw new GradleException('Release signing requires storeFile, storePassword, keyAlias and keyPassword in android/keystore.properties. Never commit this file.')
+        }
+        if (!rootProject.file(uploadKeyProperties.getProperty('storeFile')).isFile()) {
+            throw new GradleException('The release upload keystore does not exist at the configured path.')
+        }
+        if (uploadKeyProperties.getProperty('keyAlias') == 'androiddebugkey') {
+            throw new GradleException('Release builds must use an upload key, not the Android debug key.')
+        }
+    }
+}
+tasks.configureEach {
+    if (name == 'preReleaseBuild' || name == 'validateSigningRelease') {
+        dependsOn(validateUploadKey)
+    }
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
 
@@ -153,15 +179,21 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            if (uploadKeyProperties.getProperty('storeFile')) {
+                storeFile rootProject.file(uploadKeyProperties.getProperty('storeFile'))
+            }
+            storePassword uploadKeyProperties.getProperty('storePassword')
+            keyAlias uploadKeyProperties.getProperty('keyAlias')
+            keyPassword uploadKeyProperties.getProperty('keyPassword')
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             def enableShrinkResources = findProperty('android.enableShrinkResourcesInReleaseBuilds') ?: 'false'
             shrinkResources enableShrinkResources.toBoolean()
             minifyEnabled enableMinifyInReleaseBuilds

@@ -8,6 +8,12 @@ build/
 .idea
 .gradle
 local.properties
+keystore.properties
+.signing/
+*.jks
+*.p12
+*.keystore
+!app/debug.keystore
 *.iml
 *.hprof
 .cxx/
