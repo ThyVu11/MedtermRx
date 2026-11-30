@@ -17,7 +17,9 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { colors, radii, spacing, typography } from "../theme";
 import { matchTermsInText } from "../utils/matchTerms";
-import { useAppSelector } from "../hooks";
+import { useAppDispatch, useAppSelector } from "../hooks";
+import { fetchTerms } from "../features/termsSlice";
+import DataStatus from "../components/DataStatus";
 import type { Term } from "../types/types";
 import type { RootStackParamList } from "../types/types";
 import { recognizeTextFromImage } from "../utils/recognizeText";
@@ -69,6 +71,7 @@ const getPartsPriority = (term: Term): number => {
 
 export default function ScannerScreen({ navigation }: Props) {
   const terms = useAppSelector((state) => state.terms.items);
+  const dispatch = useAppDispatch();
   const termsStatus = useAppSelector((state) => state.terms.status);
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
@@ -382,7 +385,7 @@ export default function ScannerScreen({ navigation }: Props) {
             </TouchableOpacity>
           </View>
 
-          {termsStatus === "loading" && (
+          {(termsStatus === "idle" || termsStatus === "loading") && (
             <View style={styles.infoCard}>
               <ActivityIndicator size="small" color={colors.teal} />
               <Text style={styles.infoText}>Loading medical terminology…</Text>
@@ -390,12 +393,10 @@ export default function ScannerScreen({ navigation }: Props) {
           )}
 
           {termsStatus === "failed" && (
-            <View style={styles.errorCard}>
-              <Text style={styles.errorTitle}>Terminology unavailable</Text>
-              <Text style={styles.errorText}>
-                Medical terms could not be loaded. Reload the app and try again.
-              </Text>
-            </View>
+            <DataStatus
+              message="Medical terms could not be loaded."
+              onRetry={() => dispatch(fetchTerms())}
+            />
           )}
 
           {errorMessage && (

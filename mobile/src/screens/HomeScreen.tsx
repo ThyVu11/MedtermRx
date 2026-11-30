@@ -16,7 +16,6 @@ import { RootStackParamList } from "../types/types";
 import { colors, radii, spacing } from "../theme";
 import { Image } from "expo-image";
 import CodeCloth from "../components/CodeCloth";
-import { useAppSelector } from "../hooks";
 import AboutScreen from "./AboutScreen";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Home">;
@@ -25,7 +24,6 @@ const LOGO_RATIO = 1662 / 758;
 
 export default function HomeScreen({ navigation }: Props) {
   const [aboutVisible, setAboutVisible] = useState(false);
-  const termsStatus = useAppSelector((state) => state.terms.status);
   const { width } = useWindowDimensions();
 
   const logoWidth = width - 32;
@@ -45,15 +43,12 @@ export default function HomeScreen({ navigation }: Props) {
         />
         <CodeCloth></CodeCloth>
         <TouchableOpacity
-          style={[
-            styles.primaryButton,
-            termsStatus !== "succeeded" && styles.disabledButton,
-          ]}
-          disabled={termsStatus !== "succeeded"}
+          style={styles.primaryButton}
+          accessibilityRole="button"
           onPress={() => navigation.navigate("Dashboard")}
         >
           <Text style={styles.primaryButtonText}>
-            {termsStatus === "loading" ? "LOADING TERMS..." : "GET START"}
+            GET START
           </Text>
         </TouchableOpacity>
         {/* <TouchableOpacity
@@ -188,8 +183,5 @@ const styles = StyleSheet.create({
     color: colors.textOnBrand,
     fontWeight: "700",
     fontSize: 14,
-  },
-  disabledButton: {
-    opacity: 0.5,
   },
 });

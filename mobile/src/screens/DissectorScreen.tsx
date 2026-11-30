@@ -6,7 +6,6 @@ import {
   Text,
   TouchableOpacity,
   SectionList,
-  ActivityIndicator,
 } from "react-native";
 import { MaterialIcons } from "@expo/vector-icons";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -19,9 +18,11 @@ import {
   SearchTerm,
   TermSection,
 } from "../types/types";
-import { getAllTerms, searchTerms } from "../api/terms";
+import { searchTerms } from "../api/terms";
 import { useDebounce } from "../hooks/useDebounce";
-import { useAppSelector } from "../hooks";
+import { useAppDispatch, useAppSelector } from "../hooks";
+import { fetchTerms } from "../features/termsSlice";
+import DataStatus from "../components/DataStatus";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Dissector">;
 
@@ -39,43 +40,66 @@ export const FILTERS = [
 ] as const;
 
 const INITIAL_CATEGORY_COUNT = 1;
+const EMPTY_RESULTS: SearchTerm[] = [];
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
 export default function DissectorScreen({ navigation, route }: Props) {
+  const dispatch = useAppDispatch();
   const allTerms = useAppSelector((state) => state.terms.items);
   const termsStatus = useAppSelector((state) => state.terms.status);
-  const [searchResults, setSearchResults] = useState<SearchTerm[]>([]);
+  const [search, setSearch] = useState<{
+    query: string;
+    results: SearchTerm[] | null;
+  } | null>(null);
+  const [searchAttempt, setSearchAttempt] = useState(0);
   const routeCategory = route.params?.category;
   const filter: Category | "all" =
     routeCategory && CATEGORIES.includes(routeCategory) ? routeCategory : "all";
   const [query, setQuery] = useState(route.params?.initialQuery ?? "");
   const debouncedQuery = useDebounce(query, 300);
-  const [loading, setLoading] = useState(true);
+  const searchQuery = debouncedQuery.trim();
+  const isSearching = query.trim() !== "";
+  const currentSearch = search?.query === query.trim() ? search : null;
+  const loading = isSearching
+    ? currentSearch === null
+    : termsStatus === "idle" || termsStatus === "loading";
+  const failed = isSearching
+    ? currentSearch?.results === null
+    : termsStatus === "failed";
   const sectionListRef = useRef<SectionList<SearchTerm, TermSection>>(null);
   const pendingSectionIndexRef = useRef<number | null>(null);
   const [showAllCategories, setShowAllCategories] = useState(filter !== "all");
   const displayedTerms =
-    debouncedQuery.trim() === "" ? allTerms : searchResults;
+    isSearching ? currentSearch?.results ?? EMPTY_RESULTS : allTerms;
 
   const visibleCategories = showAllCategories
     ? FILTERS
     : FILTERS.slice(0, INITIAL_CATEGORY_COUNT);
 
   useEffect(() => {
-    const trimmedQuery = debouncedQuery.trim();
+    if (!searchQuery) return;
 
-    if (!trimmedQuery) {
-      setLoading(false);
-      return;
+    let active = true;
+    setSearch(null);
+    searchTerms(searchQuery).then(
+      (results) => {
+        if (active) setSearch({ query: searchQuery, results });
+      },
+      () => {
+        if (active) setSearch({ query: searchQuery, results: null });
+      },
+    );
+    return () => { active = false; };
+  }, [searchQuery, searchAttempt]);
+
+  const retry = () => {
+    if (isSearching) {
+      setSearch(null);
+      setSearchAttempt((attempt) => attempt + 1);
+    } else {
+      dispatch(fetchTerms());
     }
-
-    setLoading(true);
-
-    searchTerms(trimmedQuery)
-      .then(setSearchResults)
-      .catch(() => setSearchResults([]))
-      .finally(() => setLoading(false));
-  }, [debouncedQuery]);
+  };
 
   const filteredTerms = useMemo(() => {
     if (filter === "all") {
@@ -145,14 +169,14 @@ export default function DissectorScreen({ navigation, route }: Props) {
         </Text>
         <TextInput
           style={styles.input}
+          accessibilityLabel="Search medical terms"
           placeholder={`Try "cholecystitis" or inflammation of the gallbladder`}
           placeholderTextColor={colors.textSecondary}
           value={query}
           onChangeText={setQuery}
           autoCapitalize="none"
           autoCorrect={false}
-          // editable={!loading}
-          selectTextOnFocus={!loading}
+          selectTextOnFocus
         />
       </View>
 
@@ -181,6 +205,8 @@ export default function DissectorScreen({ navigation, route }: Props) {
         {visibleCategories.map((item) => (
           <TouchableOpacity
             key={item.key}
+            accessibilityRole="button"
+            accessibilityState={{ selected: filter === item.key }}
             style={[
               styles.filterChip,
               filter === item.key && styles.filterChipActive,
@@ -282,10 +308,13 @@ export default function DissectorScreen({ navigation, route }: Props) {
             // }, 150);
           }}
           ListEmptyComponent={
-            loading || termsStatus === "loading" ? (
-              <View style={styles.center}>
-                <ActivityIndicator size="large" color="#0F766E" />
-              </View>
+            loading ? (
+              <DataStatus message={isSearching ? "Searching terms…" : "Loading medical terms…"} />
+            ) : failed ? (
+              <DataStatus
+                message={isSearching ? "Search is temporarily unavailable." : "Medical terms could not be loaded."}
+                onRetry={retry}
+              />
             ) : (
               <Text style={styles.emptyText}>
                 {query.trim()
@@ -472,13 +501,6 @@ const styles = StyleSheet.create({
     paddingRight: 36,
     paddingBottom: spacing.xl,
   },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    // backgroundColor: "#F0FDFA",
-  },
-
   filterRow: {
     flexDirection: "row",
     flexWrap: "wrap",

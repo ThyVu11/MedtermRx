@@ -10,8 +10,7 @@ import {
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { colors, radii, spacing, typography } from "../theme";
-import { useAppSelector } from "../hooks";
-import { getTermById } from "../api/terms";
+import { getConfusablesForTerm, getTermById } from "../api/terms";
 import WordDissector from "../components/WordDissector";
 import { generateMnemonic } from "../utils/mnemonicGenerator";
 import { loadDeck, addTermToDeck } from "../utils/deckStorage";
@@ -21,7 +20,7 @@ type Props = NativeStackScreenProps<RootStackParamList, "TermDetail">;
 
 export default function TermDetailScreen({ route, navigation }: Props) {
   const { termId } = route.params;
-  const confusables = useAppSelector((state) => state.confusables.items);
+  const [confusableTermId, setConfusableTermId] = useState<string | null>(null);
   const [inDeck, setInDeck] = useState(false);
   const [term, setTerm] = useState<Term | null>(null);
   const [loading, setLoading] = useState(true);
@@ -32,6 +31,14 @@ export default function TermDetailScreen({ route, navigation }: Props) {
 
     setLoading(true);
     setLoadError(null);
+
+    getConfusablesForTerm(termId)
+      .then((pairs) => {
+        if (active) setConfusableTermId(pairs.length > 0 ? termId : null);
+      })
+      .catch(() => {
+        if (active) setConfusableTermId(null);
+      });
 
     getTermById(termId)
       .then((result) => {
@@ -84,9 +91,6 @@ export default function TermDetailScreen({ route, navigation }: Props) {
   }
 
   const mnemonic = generateMnemonic(term);
-  const relatedConfusables = confusables.filter(
-    (c) => c.termAId === term.id || c.termBId === term.id,
-  );
 
   return (
     <ScrollView
@@ -114,7 +118,7 @@ export default function TermDetailScreen({ route, navigation }: Props) {
         </View>
       )}
 
-      {relatedConfusables.length > 0 && (
+      {confusableTermId === termId && (
         <View style={styles.confusableAlert}>
           <Text>Related Terms: {term.relatedTerms.join(", ")}</Text>
           <Text style={styles.confusableTitle}>⚠ Has a dangerous twin</Text>

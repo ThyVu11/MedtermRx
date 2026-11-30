@@ -19,7 +19,6 @@ import HomeScreen from "../screens/HomeScreen";
 import QuizResultScreen from "../screens/QuizResultScreen";
 import { useAppDispatch, useAppSelector } from "../hooks";
 import { fetchTerms } from "../features/termsSlice";
-import { fetchConfusables } from "../features/confusablesSlice";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -41,23 +40,13 @@ const linking = {
 
 export default function AppNavigator() {
   const dispatch = useAppDispatch();
-  const terms = useAppSelector((state) => state.terms.items);
-
   const termsStatus = useAppSelector((state) => state.terms.status);
-  const confusablesStatus = useAppSelector((state) => state.confusables.status);
 
   useEffect(() => {
-    if (
-      termsStatus === "idle" ||
-      (termsStatus === "succeeded" && terms.length === 0)
-    ) {
+    if (termsStatus === "idle") {
       dispatch(fetchTerms());
     }
-
-    if (confusablesStatus === "idle") {
-      dispatch(fetchConfusables());
-    }
-  }, [dispatch, termsStatus, confusablesStatus, terms.length]);
+  }, [dispatch, termsStatus]);
 
   return (
     <NavigationContainer linking={linking}>

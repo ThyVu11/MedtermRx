@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { colors, radii, spacing, typography } from "../theme";
 import { useAppDispatch, useAppSelector } from "../hooks";
+import DataStatus from "../components/DataStatus";
 import { fetchTerms } from "../features/termsSlice";
 import { fetchConfusables } from "../features/confusablesSlice";
 import { fetchRoots } from "../features/rootsSlice";
@@ -46,6 +47,9 @@ export default function ReviewScreen() {
   const terms = useAppSelector((state) => state.terms.items);
   const roots = useAppSelector((state) => state.roots.items);
   const confusables = useAppSelector((state) => state.confusables.items);
+  const termsStatus = useAppSelector((state) => state.terms.status);
+  const rootsStatus = useAppSelector((state) => state.roots.status);
+  const confusablesStatus = useAppSelector((state) => state.confusables.status);
   const [queue, setQueue] = useState<Question[] | null>(null);
   const [queueError, setQueueError] = useState<string | null>(null);
   const [current, setCurrent] = useState(0);
@@ -54,19 +58,19 @@ export default function ReviewScreen() {
   const [wasCorrect, setWasCorrect] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (terms.length === 0) {
-      dispatch(fetchTerms());
-    }
-    if (roots.length === 0) {
-      dispatch(fetchRoots());
-    }
-    if (confusables.length === 0) {
-      dispatch(fetchConfusables());
-    }
-  }, [dispatch, terms.length, roots.length, confusables.length]);
+    if (termsStatus === "idle") dispatch(fetchTerms());
+    if (rootsStatus === "idle") dispatch(fetchRoots());
+    if (confusablesStatus === "idle") dispatch(fetchConfusables());
+  }, [dispatch, termsStatus, rootsStatus, confusablesStatus]);
+
+  const retryDatasets = () => {
+    if (termsStatus === "failed") dispatch(fetchTerms());
+    if (rootsStatus === "failed") dispatch(fetchRoots());
+    if (confusablesStatus === "failed") dispatch(fetchConfusables());
+  };
 
   useEffect(() => {
-    if (terms.length === 0 || confusables.length === 0) return;
+    if (termsStatus !== "succeeded" || confusablesStatus !== "succeeded" || rootsStatus !== "succeeded") return;
 
     let cancelled = false;
     setQueueError(null);
@@ -100,7 +104,7 @@ export default function ReviewScreen() {
     return () => {
       cancelled = true;
     };
-  }, [terms, confusables]);
+  }, [terms, confusables, termsStatus, confusablesStatus, rootsStatus]);
 
   const question = queue && queue.length > 0 ? queue[current] : null;
 
@@ -123,6 +127,14 @@ export default function ReviewScreen() {
       ) ?? null
     );
   }, [question, confusables]);
+
+  if (termsStatus === "failed" || rootsStatus === "failed" || confusablesStatus === "failed") {
+    return (
+      <View style={styles.screen}>
+        <DataStatus message="Review data could not be loaded." onRetry={retryDatasets} />
+      </View>
+    );
+  }
 
   if (queueError) {
     return (

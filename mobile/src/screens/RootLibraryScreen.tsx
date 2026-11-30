@@ -6,10 +6,10 @@ import {
   StyleSheet,
   TouchableOpacity,
   TextInput,
-  ActivityIndicator,
 } from "react-native";
 import { colors, partColor, radii, spacing, typography } from "../theme";
 import { useAppDispatch, useAppSelector } from "../hooks";
+import DataStatus from "../components/DataStatus";
 import { fetchRoots } from "../features/rootsSlice";
 import type { PartType, RootEntry } from "../types/types";
 
@@ -27,7 +27,7 @@ export default function RootLibraryScreen() {
   const rootsStatus = useAppSelector((state) => state.roots.status);
   const [filter, setFilter] = useState<PartType | "all">("all");
   const [query, setQuery] = useState("");
-  const loading = rootsStatus === "loading";
+  const loading = rootsStatus === "idle" || rootsStatus === "loading";
   useEffect(() => {
     if (rootsStatus === "idle") {
       dispatch(fetchRoots());
@@ -86,17 +86,23 @@ export default function RootLibraryScreen() {
           ))}
         </View>
       </View>
-      {loading && (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color="#0F766E" />
-        </View>
-      )}
-
       <FlatList
         data={results}
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ padding: spacing.lg, paddingTop: spacing.sm }}
         renderItem={({ item }) => <RootRow entry={item} />}
+        ListEmptyComponent={
+          loading ? (
+            <DataStatus message="Loading roots and affixes…" />
+          ) : rootsStatus === "failed" ? (
+            <DataStatus
+              message="The Root Library could not be loaded."
+              onRetry={() => dispatch(fetchRoots())}
+            />
+          ) : (
+            <Text style={styles.emptyText}>No word parts match these filters.</Text>
+          )
+        }
       />
     </View>
   );
@@ -192,9 +198,5 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginRight: spacing.xs,
   },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  emptyText: { textAlign: "center", color: colors.textSecondary },
 });

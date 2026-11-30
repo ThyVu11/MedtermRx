@@ -19,19 +19,19 @@ type Props = NativeStackScreenProps<RootStackParamList, "Dashboard">;
 
 export default function DashboardScreen({ navigation }: Props) {
   const terms = useAppSelector((state) => state.terms.items);
-  const confusables = useAppSelector((state) => state.confusables.items);
-  const [deckSize, setDeckSize] = useState(0);
-  const [dueCount, setDueCount] = useState(0);
-  const [mastered, setMastered] = useState(0);
+  const [stats, setStats] = useState<{ deckSize: number; dueCount: number; mastered: number } | null>(null);
+  const dueCount = stats?.dueCount ?? 0;
 
   useFocusEffect(
     useCallback(() => {
       let active = true;
       loadDeck().then((deck) => {
         if (!active) return;
-        setDeckSize(deck.length);
-        setDueCount(dueCards(deck).length);
-        setMastered(deck.filter((c) => c.repetitions >= 3).length);
+        setStats({
+          deckSize: deck.length,
+          dueCount: dueCards(deck).length,
+          mastered: deck.filter((card) => card.repetitions >= 3).length,
+        });
       });
       return () => {
         active = false;
@@ -48,15 +48,15 @@ export default function DashboardScreen({ navigation }: Props) {
 
       <View style={styles.statRow}>
         <View style={styles.statCard}>
-          <Text style={styles.statNumber}>{dueCount}</Text>
+          <Text style={styles.statNumber}>{stats?.dueCount ?? "—"}</Text>
           <Text style={styles.statLabel}>Due today</Text>
         </View>
         <View style={styles.statCard}>
-          <Text style={styles.statNumber}>{deckSize}</Text>
+          <Text style={styles.statNumber}>{stats?.deckSize ?? "—"}</Text>
           <Text style={styles.statLabel}>In your deck</Text>
         </View>
         <View style={styles.statCard}>
-          <Text style={styles.statNumber}>{mastered}</Text>
+          <Text style={styles.statNumber}>{stats?.mastered ?? "—"}</Text>
           <Text style={styles.statLabel}>Mastered</Text>
         </View>
       </View>
@@ -87,7 +87,7 @@ export default function DashboardScreen({ navigation }: Props) {
         />
         <ToolCard
           label="Confusables"
-          desc={`${confusables.length} high-risk sound-alike pairs to master`}
+          desc="Compare look-alike and sound-alike medical terms"
           onPress={() => navigation.navigate("Confusables")}
         />
         <ToolCard
@@ -102,9 +102,9 @@ export default function DashboardScreen({ navigation }: Props) {
           onPress={() => navigation.navigate("MemoryMap")}
         />
       </View>
-      <Text style={styles.footerNote}>
-        {terms.length} terms dissected and growing
-      </Text>
+      {terms.length > 0 && (
+        <Text style={styles.footerNote}>{terms.length} terms dissected and growing</Text>
+      )}
     </ScrollView>
   );
 }

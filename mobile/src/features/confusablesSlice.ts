@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import type { RootState } from "../store";
 import { getAllConfusables } from "../api/confusables";
 import type { ConfusablePair } from "../types/types";
 
@@ -16,8 +17,10 @@ const initialState: ConfusablesState = {
 
 export const fetchConfusables = createAsyncThunk(
   "confusables/fetchConfusables",
-  async () => {
-    return await getAllConfusables();
+  async () => getAllConfusables(),
+  {
+    condition: (_, { getState }) =>
+      (getState() as RootState).confusables.status !== "loading",
   },
 );
 

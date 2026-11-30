@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import type { RootState } from "../store";
 import { getAllTerms } from "../api/terms";
 import type { Term } from "../types/types";
 
@@ -14,9 +15,14 @@ const initialState: TermsState = {
   error: null,
 };
 
-export const fetchTerms = createAsyncThunk("terms/fetchTerms", async () => {
-  return await getAllTerms();
-});
+export const fetchTerms = createAsyncThunk(
+  "terms/fetchTerms",
+  async () => getAllTerms(),
+  {
+    condition: (_, { getState }) =>
+      (getState() as RootState).terms.status !== "loading",
+  },
+);
 
 const termsSlice = createSlice({
   name: "terms",
